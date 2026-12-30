@@ -12,7 +12,7 @@
   const QUESTION_GRAPH_EXCLUSIONS = {
     "1:1": [2, ...OBJECT_ONLY_QUESTIONS, 26, 27, 32, 66],
     "1:0": [...ANIMAL_ONLY_QUESTIONS],
-    "2:1": [1, ...ANIMAL_ONLY_QUESTIONS, 26, 27, 32, 66],
+    "2:1": [1, ...ANIMAL_ONLY_QUESTIONS],
     "2:0": [...OBJECT_ONLY_QUESTIONS, 5, 6, 11, 29],
     "26:1": [1, 2, ...ANIMAL_ONLY_QUESTIONS, ...OBJECT_ONLY_QUESTIONS, 5, 6, 11, 29, 44],
     "26:0": [27, 32, 66],
@@ -39,7 +39,7 @@
 
   // Azonos szintű kérdéscsoportok a változatosabb sorrendhez
   const QUESTION_LEVEL_GROUPS = [
-    [1, 2, 26],                           // Főkategória
+    [1, 2],                              // Főkategória
     [3, 4, 30],                           // Méret
     [7, 24, 25, 28, 42, 43, 44],          // Élőhely / környezet
     [12, 13, 14, 34],                     // Anyag
@@ -783,7 +783,7 @@
     micStatusEl.textContent = "";
     endMicStatus.textContent = "";
 
-    const introPrompt = "Szia! Gondolj egy állatra, tárgyra vagy ételre! Ha hanggal szeretnél játszani, kapcsold be a mikrofont! Ha megvan, mire gondolsz, mondd, hogy oké, vagy nyomd meg a gombot!";
+    const introPrompt = "Szia! Gondolj egy állatra vagy egy tárgyra! Ha hanggal szeretnél játszani, kapcsold be a mikrofont! Ha megvan, mire gondolsz, mondd, hogy oké, vagy nyomd meg a gombot!";
     currentSpokenText = introPrompt;
     currentAudioKeys = ["intro.mp3"];
 
