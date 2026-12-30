@@ -587,6 +587,7 @@
 
     recognition = new SpeechRecognition();
     recognition.lang = "hu-HU";
+    recognition.continuous = true;
     recognition.interimResults = false;
     recognition.maxAlternatives = 3;
 
@@ -610,14 +611,15 @@
     };
 
     recognition.onresult = (event) => {
-      isListening = false;
+      const latestResult = event.results[event.results.length - 1];
+      if (!latestResult) return;
       const activeMode = getActiveMode();
       let heardText = "";
 
       if (activeMode === "intro") {
         let readyMatched = false;
-        for (let i = 0; i < event.results[0].length; i++) {
-          const alt = event.results[0][i].transcript;
+        for (let i = 0; i < latestResult.length; i++) {
+          const alt = latestResult[i].transcript;
           if (!heardText) heardText = alt;
           if (matchReadyKeyword(alt)) {
             readyMatched = true;
@@ -625,19 +627,19 @@
           }
         }
         if (readyMatched) {
+          stopListening();
           setMicStatus(`🗣️ Hallottam: "${heardText}" — Indulunk!`);
           beginQuestions();
         } else {
           setMicStatus(`🤔 Ezt hallottam: "${heardText}" — mondd, hogy „Oké!”`);
-          scheduleRestart(500);
         }
         return;
       }
 
       if (activeMode === "confirm") {
         let matchedConfirm = null;
-        for (let i = 0; i < event.results[0].length; i++) {
-          const alt = event.results[0][i].transcript;
+        for (let i = 0; i < latestResult.length; i++) {
+          const alt = latestResult[i].transcript;
           if (!heardText) heardText = alt;
           const res = matchVoiceKeyword(alt);
           if (res === "yes" || res === "no") {
@@ -646,32 +648,33 @@
           }
         }
         if (matchedConfirm === "yes") {
+          stopListening();
           setMicStatus(`🗣️ Hallottam: "${heardText}"`);
           guessYesBtn.click();
         } else if (matchedConfirm === "no") {
+          stopListening();
           setMicStatus(`🗣️ Hallottam: "${heardText}"`);
           guessNoBtn.click();
         } else {
           setMicStatus(`🤔 Ezt hallottam: "${heardText}" — mondd, hogy Igen vagy Nem!`);
-          scheduleRestart(500);
         }
         return;
       }
 
       let matched = null;
-      for (let i = 0; i < event.results[0].length; i++) {
-        const alt = event.results[0][i].transcript;
+      for (let i = 0; i < latestResult.length; i++) {
+        const alt = latestResult[i].transcript;
         if (!heardText) heardText = alt;
         matched = matchVoiceKeyword(alt);
         if (matched) break;
       }
 
       if (matched) {
+        stopListening();
         setMicStatus(`🗣️ Hallottam: "${heardText}"`);
         submitAnswer(matched);
       } else {
         setMicStatus(`🤔 Ezt hallottam: "${heardText}" — próbáld újra vagy kattints!`);
-        scheduleRestart(500);
       }
     };
 
@@ -682,12 +685,12 @@
         micCheckbox.checked = false;
       } else if (event.error === "no-speech") {
         setMicStatus("Nem hallottam semmit, újra figyelek...");
-        scheduleRestart(300);
+        scheduleRestart(1200);
       } else if (event.error === "network") {
         setMicStatus("A böngésző beszédfelismerője internetkapcsolatot igényel.", "error");
       } else if (event.error !== "aborted") {
         setMicStatus("Mikrofon hiba, újra próbálom...");
-        scheduleRestart(700);
+        scheduleRestart(1200);
       }
     };
 
@@ -703,7 +706,7 @@
           endMicStatus.textContent = "";
         }
       } else {
-        scheduleRestart(250);
+        scheduleRestart(1200);
       }
     };
 
