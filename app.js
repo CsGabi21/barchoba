@@ -121,6 +121,8 @@
     let bestQ = null;
     let bestScore = -1;
 
+    const scoredCandidates = [];
+
     for (const q of unasked) {
       const qKey = String(q.id);
       let pYes = 0;
@@ -141,9 +143,24 @@
         bestScore = splitScore;
         bestQ = q;
       }
+      if (splitScore > 0.001) {
+        scoredCandidates.push({ q, score: splitScore });
+      }
     }
 
     if (bestScore <= 0.001) return null;
+
+    // Az 1. kérdés után a legjobb szűkítő kérdések közül véletlenszerűen választ,
+    // így nem mindig ugyanazzal a sorrenddel indul a játék.
+    if (askedIds.size >= 1 && scoredCandidates.length > 1) {
+      scoredCandidates.sort((a, b) => b.score - a.score);
+      const minAcceptable = bestScore * 0.85;
+      const pool = scoredCandidates.filter((c) => c.score >= minAcceptable).slice(0, 4);
+      if (pool.length > 1) {
+        return pool[Math.floor(Math.random() * pool.length)].q;
+      }
+    }
+
     return bestQ;
   }
 
@@ -866,7 +883,8 @@
     endMicStatus.textContent = "";
 
     const sentence = formatGuessSentence(guess);
-    const isBuiltIn = guess && guess.id !== null && data.items.some((it) => it.id === guess.id);
+    const baseItems = (window.BARKOBA_DATA && window.BARKOBA_DATA.items) || [];
+    const isBuiltIn = guess && guess.id !== null && baseItems.some((it) => it.id === guess.id);
     const audioKeys = isBuiltIn ? [`item_${guess.id}.mp3`] : null;
     guessBadge.textContent = `Kategória: ${guess.category}`;
     guessTitle.textContent = sentence;
