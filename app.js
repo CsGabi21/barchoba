@@ -277,6 +277,7 @@
       .replace(/\s*\([^)]*\)/g, "")
       .replace(/\.{2,}|…/g, ",")
       .replace(/\bh+m+\b/gi, "ühüm")
+      .replace(/,\s*mint\b/gi, " mint")
       .replace(/,\s*([?!.])/g, "$1")
       .replace(/\s+([?!.,])/g, "$1")
       .trim();
@@ -914,7 +915,7 @@
     confirmGuessButtons.classList.add("hidden");
     guessSub.classList.add("hidden");
     celebrationBox.classList.remove("hidden");
-    speakText("Hurrá! Eltaláltam! Nagyon ügyesen játszottál!", null, ["win.mp3"]);
+    speakText("Szuper! Eltaláltam! Nagyon ügyesen játszottál!", null, ["win.mp3"]);
   });
 
   guessNoBtn.addEventListener("click", () => {
