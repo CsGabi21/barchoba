@@ -1,6 +1,6 @@
 (() => {
   const MAX_QUESTIONS_DEFAULT = 21;
-  const LEARNED_STORAGE_KEY = "barkoba_learned_items_v1";
+  const VOICE_MODE_STORAGE_KEY = "barkoba_voice_mode_v1";
 
   // ===========================================================================
   // KÉRDÉS-GRÁF (LOGIKAI KIZÁRÁSOK)
@@ -49,34 +49,8 @@
   // ===========================================================================
   // TUDÁSBÁZIS + LOCALSTORAGE ÖNTANULÁS
   // ===========================================================================
-  function loadLearnedItems() {
-    try {
-      const raw = localStorage.getItem(LEARNED_STORAGE_KEY);
-      if (!raw) return [];
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed : [];
-    } catch (_) {
-      return [];
-    }
-  }
-
-  function saveLearnedItems(list) {
-    try {
-      localStorage.setItem(LEARNED_STORAGE_KEY, JSON.stringify(list));
-    } catch (_) {}
-  }
-
   function getAllItems() {
-    const base = (window.BARKOBA_DATA && window.BARKOBA_DATA.items) || [];
-    const learned = loadLearnedItems();
-    const byName = new Map();
-    for (const it of base) {
-      byName.set(it.name.toLowerCase(), it);
-    }
-    for (const it of learned) {
-      byName.set(it.name.toLowerCase(), it);
-    }
-    return Array.from(byName.values());
+    return (window.BARKOBA_DATA && window.BARKOBA_DATA.items) || [];
   }
 
   function getAllQuestions() {
@@ -180,7 +154,11 @@
     const top = scoredItems[0];
     const secondProb = scoredItems.length > 1 ? scoredItems[1].prob : 0;
 
-    if (history.length >= 4 && top.prob >= 0.68) return true;
+    if (history.length >= 3) {
+      if (secondProb === 0 && top.weight > 0) return true;
+      if (secondProb > 0 && top.prob / secondProb >= 5.0) return true;
+    }
+    if (history.length >= 4 && top.prob >= 0.62) return true;
     if (history.length >= 6 && secondProb > 0 && top.prob / secondProb >= 3.5) return true;
     return false;
   }
@@ -219,6 +197,7 @@
   const micStatusEl = document.getElementById("micStatus");
   const micCheckbox = document.getElementById("micCheckbox");
   const soundCheckbox = document.getElementById("soundCheckbox");
+  const voiceModeSelect = document.getElementById("voiceModeSelect");
   const replayTtsBtn = document.getElementById("replayTtsBtn");
   const restartTopBtn = document.getElementById("restartTopBtn");
   const answerButtons = document.querySelectorAll(".ans-btn[data-answer]");
@@ -230,19 +209,12 @@
   const guessYesBtn = document.getElementById("guessYesBtn");
   const guessNoBtn = document.getElementById("guessNoBtn");
   const celebrationBox = document.getElementById("celebrationBox");
-  const learnForm = document.getElementById("learnForm");
-  const newItemNameInput = document.getElementById("newItemName");
-  const newItemCategorySelect = document.getElementById("newItemCategory");
-  const learnedBox = document.getElementById("learnedBox");
-  const learnedText = document.getElementById("learnedText");
+  const giveUpBox = document.getElementById("giveUpBox");
   const newGameBtn = document.getElementById("newGameBtn");
 
   function updateItemCountBadge() {
     const count = getAllItems().length;
-    const learnedCount = loadLearnedItems().length;
-    ttsBadge.textContent = learnedCount > 0
-      ? `📚 ${count} dolog (+${learnedCount} tanult)`
-      : `📚 ${count} dolog`;
+    ttsBadge.textContent = `${count} dolog`;
   }
   updateItemCountBadge();
 
@@ -335,6 +307,46 @@
     });
   }
 
+  // Hangforrás beállítás betöltése és mentése
+  try {
+    const savedMode = localStorage.getItem(VOICE_MODE_STORAGE_KEY);
+    if (savedMode === "mp3" || savedMode === "tts") {
+      voiceModeSelect.value = savedMode;
+    }
+  } catch (_) {}
+
+  voiceModeSelect.addEventListener("change", () => {
+    try {
+      localStorage.setItem(VOICE_MODE_STORAGE_KEY, voiceModeSelect.value);
+    } catch (_) {}
+  });
+
+  // Egyetlen újrahasznosított Audio elem mobil böngészők (iOS/Android) autoplay feloldásához
+  const sharedAudio = new Audio();
+  sharedAudio.preload = "auto";
+  let audioUnlocked = false;
+
+  function unlockMobileAudio() {
+    if (audioUnlocked) return;
+    audioUnlocked = true;
+    try {
+      sharedAudio.muted = true;
+      const p = sharedAudio.play();
+      if (p && typeof p.then === "function") {
+        p.then(() => {
+          sharedAudio.pause();
+          sharedAudio.muted = false;
+        }).catch(() => {
+          sharedAudio.muted = false;
+        });
+      } else {
+        sharedAudio.muted = false;
+      }
+    } catch (_) {
+      sharedAudio.muted = false;
+    }
+  }
+
   function stopAudio() {
     speechSessionId++;
     isSpeaking = false;
@@ -343,7 +355,6 @@
         activeAudio.onended = null;
         activeAudio.onerror = null;
         activeAudio.pause();
-        activeAudio.src = "";
       } catch (_) {}
       activeAudio = null;
     }
@@ -382,7 +393,7 @@
       return;
     }
 
-    const audio = new Audio(`audio/${keys[index]}`);
+    const audio = sharedAudio;
     activeAudio = audio;
     let settled = false;
     let safetyTimer = null;
@@ -410,7 +421,8 @@
 
     audio.onended = next;
     audio.onerror = fail;
-    safetyTimer = setTimeout(next, 12000);
+    safetyTimer = setTimeout(next, 9000);
+    audio.src = `audio/${keys[index]}`;
 
     const playPromise = audio.play();
     if (playPromise && typeof playPromise.catch === "function") {
@@ -440,7 +452,8 @@
 
     isSpeaking = true;
 
-    if (currentAudioKeys) {
+    const useMp3 = voiceModeSelect && voiceModeSelect.value === "mp3";
+    if (useMp3 && currentAudioKeys) {
       playAudioQueue(
         currentAudioKeys,
         0,
@@ -750,11 +763,9 @@
     gameView.classList.remove("hidden");
     endView.classList.add("hidden");
     celebrationBox.classList.add("hidden");
-    learnForm.classList.add("hidden");
-    learnedBox.classList.add("hidden");
+    giveUpBox.classList.add("hidden");
     confirmGuessButtons.classList.remove("hidden");
     guessSub.classList.remove("hidden");
-    newItemNameInput.value = "";
     micStatusEl.textContent = "";
     setButtonsDisabled(false);
 
@@ -828,8 +839,19 @@
     questionTextEl.textContent = `🦉 ${thinkingText}`;
     micStatusEl.textContent = "";
 
+    let shown = false;
+    const revealGuess = () => {
+      if (shown) return;
+      shown = true;
+      showGuess(guess);
+    };
+
+    // Mobilon akkor is jelenjen meg a tipp, ha a TTS/hang nem jelez vissza
+    const fallbackTimer = setTimeout(revealGuess, 2600);
+
     speakText(thinkingText, () => {
-      setTimeout(() => showGuess(guess), 300);
+      clearTimeout(fallbackTimer);
+      setTimeout(revealGuess, 250);
     }, [`think_${thinkIdx}.mp3`]);
   }
 
@@ -854,7 +876,10 @@
   }
 
   answerButtons.forEach((btn) => {
-    btn.addEventListener("click", () => submitAnswer(btn.dataset.answer));
+    btn.addEventListener("click", () => {
+      unlockMobileAudio();
+      submitAnswer(btn.dataset.answer);
+    });
   });
 
   guessYesBtn.addEventListener("click", () => {
@@ -903,54 +928,22 @@
       return;
     }
 
-    learnForm.classList.remove("hidden");
-    newItemNameInput.focus();
-    speakText("Ó, ezúttal kifogtál rajtam! Kérlek írd be, mire gondoltál, hogy legközelebb már tudjam!", null, ["giveup.mp3"]);
+    giveUpBox.classList.remove("hidden");
+    speakText("Ó, ezúttal kifogtál rajtam! Szép volt, legközelebb biztosan kitalálom!", null, ["giveup.mp3"]);
   });
 
-  learnForm.addEventListener("submit", (e) => {
-    e.preventDefault();
-    const name = newItemNameInput.value.trim();
-    const category = newItemCategorySelect.value;
-    if (!name) return;
-
-    const learned = loadLearnedItems();
-    const existingIdx = learned.findIndex((it) => it.name.toLowerCase() === name.toLowerCase());
-    const ansObj = existingIdx >= 0 ? { ...learned[existingIdx].answers } : {};
-    let savedCount = 0;
-
-    for (const entry of gameHistory) {
-      if (entry.answer === 0 || entry.answer === 1 || entry.answer === 2) {
-        ansObj[String(entry.question_id)] = entry.answer;
-        savedCount++;
-      }
-    }
-
-    if (existingIdx >= 0) {
-      learned[existingIdx].category = category;
-      learned[existingIdx].answers = ansObj;
-    } else {
-      learned.push({
-        id: Date.now(),
-        name,
-        category,
-        answers: ansObj,
-      });
-    }
-
-    saveLearnedItems(learned);
-    updateItemCountBadge();
-
-    learnForm.classList.add("hidden");
-    learnedBox.classList.remove("hidden");
-    const art = getArticle(name);
-    learnedText.textContent = `Köszönöm! Megjegyeztem ebbe a böngészőbe: ${name} (${savedCount} válasz alapján). Legközelebb már ismerni fogom! 🌟`;
-    speakText(`Köszönöm szépen! Megjegyeztem, hogy ${art} ${name}!`);
+  readyBtn.addEventListener("click", () => {
+    unlockMobileAudio();
+    beginQuestions();
   });
-
-  readyBtn.addEventListener("click", beginQuestions);
-  restartTopBtn.addEventListener("click", () => showIntro(true));
-  newGameBtn.addEventListener("click", () => showIntro(true));
+  restartTopBtn.addEventListener("click", () => {
+    unlockMobileAudio();
+    showIntro(true);
+  });
+  newGameBtn.addEventListener("click", () => {
+    unlockMobileAudio();
+    showIntro(true);
+  });
 
   showIntro(false);
 })();
