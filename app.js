@@ -13,7 +13,7 @@
     "1:1": [2, ...OBJECT_ONLY_QUESTIONS, 26, 27, 32, 66],
     "1:0": [...ANIMAL_ONLY_QUESTIONS],
     "2:1": [1, ...ANIMAL_ONLY_QUESTIONS],
-    "2:0": [...OBJECT_ONLY_QUESTIONS, 5, 6, 11, 29],
+    "2:0": [13, 14, 15, 18, 19, 21, 31, 33, 34, 67],
     "26:1": [1, 2, ...ANIMAL_ONLY_QUESTIONS, ...OBJECT_ONLY_QUESTIONS, 5, 6, 11, 29, 44],
     "26:0": [27, 32, 66],
     "11:0": [51, 52, 53, 54, 55],
@@ -171,13 +171,20 @@
 
     if (scoredCandidates.length > 1) {
       scoredCandidates.sort((a, b) => b.score - a.score);
-      const sameGroup = QUESTION_LEVEL_GROUPS.find((grp) => grp.includes(bestQ.id));
       let pool = [];
-      if (sameGroup) {
-        const groupSet = new Set(sameGroup);
+      if (askedIds.size === 0) {
+        const specificSet = new Set([...ANIMAL_ONLY_QUESTIONS, ...OBJECT_ONLY_QUESTIONS]);
         pool = scoredCandidates
-          .filter((c) => groupSet.has(c.q.id) && c.score >= bestScore * 0.55)
-          .slice(0, 5);
+          .filter((c) => !specificSet.has(c.q.id) && c.score >= bestScore * 0.55)
+          .slice(0, 7);
+      } else {
+        const sameGroup = QUESTION_LEVEL_GROUPS.find((grp) => grp.includes(bestQ.id));
+        if (sameGroup) {
+          const groupSet = new Set(sameGroup);
+          pool = scoredCandidates
+            .filter((c) => groupSet.has(c.q.id) && c.score >= bestScore * 0.55)
+            .slice(0, 5);
+        }
       }
       if (pool.length <= 1) {
         pool = scoredCandidates
