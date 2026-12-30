@@ -17,22 +17,37 @@
     "26:1": [1, 2, ...ANIMAL_ONLY_QUESTIONS, ...OBJECT_ONLY_QUESTIONS, 5, 6, 11, 29, 44],
     "26:0": [27, 32, 66],
     "11:0": [51, 52, 53, 54, 55],
-    "51:1": [52, 54, 55],
-    "52:1": [51, 54, 55],
-    "54:1": [51, 52, 53, 55],
-    "55:1": [51, 52, 53, 54],
+    "51:1": [11, 52, 53, 54, 55],
+    "52:1": [11, 51, 53, 54, 55],
+    "53:1": [11, 51, 52, 54, 55],
+    "54:1": [11, 51, 52, 53, 55],
+    "55:1": [11, 51, 52, 53, 54],
     "3:1": [4],
     "3:0": [30],
     "4:1": [3, 30],
+    "30:1": [3, 4],
     "29:0": [6, 39, 54, 55],
     "7:0": [25],
-    "25:1": [42, 43],
+    "25:1": [7, 42, 43, 44],
     "42:1": [25, 43],
     "43:1": [25, 42],
     "10:1": [41],
     "41:1": [10],
     "35:1": [36, 9, 44],
+    "36:0": [35],
   };
+
+  // Azonos szintű kérdéscsoportok a változatosabb sorrendhez
+  const QUESTION_LEVEL_GROUPS = [
+    [1, 2, 26],                           // Főkategória
+    [3, 4, 30],                           // Méret
+    [7, 24, 25, 28, 42, 43, 44],          // Élőhely / környezet
+    [12, 13, 14, 34],                     // Anyag
+    [16, 17, 18, 19, 31, 67],             // Használat / helyiség (tárgy)
+    [51, 52, 53, 54, 55],                 // Állathang
+    COLOR_QUESTIONS,                      // Színek
+    [8, 20, 22, 37, 38, 46, 49, 50, 62],  // Külső / testfelépítés
+  ];
 
   for (const cid of COLOR_QUESTIONS) {
     QUESTION_GRAPH_EXCLUSIONS[`${cid}:1`] = COLOR_QUESTIONS.filter((other) => other !== cid);
@@ -154,12 +169,21 @@
 
     if (bestScore <= 0.001) return null;
 
-    // Az 1. kérdés után a legjobb szűkítő kérdések közül véletlenszerűen választ,
-    // így nem mindig ugyanazzal a sorrenddel indul a játék.
-    if (askedIds.size >= 1 && scoredCandidates.length > 1) {
+    if (scoredCandidates.length > 1) {
       scoredCandidates.sort((a, b) => b.score - a.score);
-      const minAcceptable = bestScore * 0.85;
-      const pool = scoredCandidates.filter((c) => c.score >= minAcceptable).slice(0, 4);
+      const sameGroup = QUESTION_LEVEL_GROUPS.find((grp) => grp.includes(bestQ.id));
+      let pool = [];
+      if (sameGroup) {
+        const groupSet = new Set(sameGroup);
+        pool = scoredCandidates
+          .filter((c) => groupSet.has(c.q.id) && c.score >= bestScore * 0.55)
+          .slice(0, 5);
+      }
+      if (pool.length <= 1) {
+        pool = scoredCandidates
+          .filter((c) => c.score >= bestScore * 0.85)
+          .slice(0, 4);
+      }
       if (pool.length > 1) {
         return pool[Math.floor(Math.random() * pool.length)].q;
       }
