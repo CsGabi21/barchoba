@@ -747,13 +747,10 @@
         micCheckbox.checked = false;
         return;
       }
-      if (getActiveMode() === "intro" && !isSpeaking) {
-        speakText("Szia! Gondolj egy állatra, tárgyra vagy ételre! Ha megvan, mondd, hogy oké!", () => {
-          if (micCheckbox.checked && getActiveMode() === "intro") startListening();
-        }, ["intro.mp3"]);
-      } else {
-        startListening();
-      }
+      const micReadyText = "Bekapcsoltad a mikrofont! Mielőtt válaszolsz egy kérdésre, mindig várd meg, amíg megjelenik a zöld Figyelek felirat!";
+      speakText(micReadyText, () => {
+        if (micCheckbox.checked && getActiveMode() !== "done") startListening();
+      }, ["mic_ready.mp3"]);
     } else {
       stopListening();
       introMicStatus.textContent = "";
@@ -786,7 +783,7 @@
     micStatusEl.textContent = "";
     endMicStatus.textContent = "";
 
-    const introPrompt = "Szia! Gondolj egy állatra, tárgyra vagy ételre! Ha megvan, mondd, hogy oké!";
+    const introPrompt = "Szia! Gondolj egy állatra, tárgyra vagy ételre! Ha hanggal szeretnél játszani, kapcsold be a mikrofont! Ha megvan, mire gondolsz, mondd, hogy oké, vagy nyomd meg a gombot!";
     currentSpokenText = introPrompt;
     currentAudioKeys = ["intro.mp3"];
 
